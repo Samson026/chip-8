@@ -1,9 +1,6 @@
 package main
-import "core:crypto/x448"
-import "core:fmt"
 import "core:math/rand"
 import "core:os"
-import "core:path/filepath"
 
 ROM_LOCATION := u16(0x200)
 
