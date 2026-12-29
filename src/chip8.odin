@@ -118,7 +118,7 @@ read_instruction :: proc(chip: ^Chip8) {
   nn := chip.memory[chip.pc + 1]
   nnn := u16(chip.memory[chip.pc] & 0x0F) << 8 | u16(nn)
   x := chip.memory[chip.pc] & 0x0F
-  y := (nn & 0xF0) >> 8
+  y := (nn & 0xF0) >> 4
   n := (nn & 0x0F)
 
 
