@@ -107,6 +107,14 @@ chip_8_fontset: [80]byte = {
 	0x80, //F
 }
 
+load_fonts :: proc(chip: ^Chip8) {
+	counter := 0
+	for byte in chip_8_fontset {
+		chip.memory[counter] = byte
+		counter += 1
+	}
+}
+
 set_array_test :: proc(chip: ^Chip8) {
 	for i in 0 ..< len(chip.display_buffer) {
 		if ((i / 64) % 2 == 0) {
@@ -188,11 +196,11 @@ read_instruction :: proc(chip: ^Chip8) {
 
 	// clear screen
 	case 0x0:
-		if nn == 0xE0 {
+		switch nn {
+		case 0xE0:
 			chip.display_buffer = {}
 			chip.pc += 2
-		}
-		if nn == 0xEE {
+		case 0xEE:
 			chip.pc = pop(&chip.stack)
 		}
 
@@ -202,21 +210,24 @@ read_instruction :: proc(chip: ^Chip8) {
 
 	// push subroutine
 	case 0x2:
-		append(&chip.stack, chip.pc)
+		append(&chip.stack, chip.pc + 2)
 		chip.pc = nnn
 
 	// skip
 	case 0x3:
+		chip.pc += 2
 		if chip.registers[x] == nn {
 			chip.pc += 2
 		}
 
 	case 0x4:
+		chip.pc += 2
 		if chip.registers[x] != nn {
 			chip.pc += 2
 		}
 
 	case 0x5:
+		chip.pc += 2
 		if chip.registers[x] == chip.registers[y] {
 			chip.pc += 2
 		}
@@ -232,38 +243,32 @@ read_instruction :: proc(chip: ^Chip8) {
 		chip.pc += 2
 
 	case 0x8:
-		if (n == 0) {
+		switch n {
+		case 0:
 			chip.registers[x] = chip.registers[y]
-			chip.pc += 2
-		}
-		if (n == 1) {
+		case 1:
 			chip.registers[x] = chip.registers[x] | chip.registers[y]
-		}
-		if (n == 2) {
+		case 2:
 			chip.registers[x] = chip.registers[x] & chip.registers[y]
-		}
-		if (n == 3) {
+		case 3:
 			chip.registers[x] = chip.registers[x] ~ chip.registers[y]
-		}
-		if (n == 4) {
+		case 4:
 			chip.registers[x] = chip.registers[x] + chip.registers[y]
-		}
-		if (n == 5) {
+		case 5:
 			chip.registers[x] = chip.registers[x] - chip.registers[y]
-		}
-		if (n == 7) {
+		case 7:
 			chip.registers[x] = chip.registers[y] - chip.registers[x]
-		}
-		if (n == 6) {
+		case 6:
 			chip.registers[15] = chip.registers[x] & 0x1
 			chip.registers[x] = chip.registers[x] >> 1
-		}
-		if (n == 0xE) {
+		case 0xE:
 			chip.registers[15] = chip.registers[x] & 0x80
 			chip.registers[x] = chip.registers[x] << 1
 		}
+		chip.pc += 2
 
 	case 0x9:
+		chip.pc += 2
 		if chip.registers[x] != chip.registers[y] {
 			chip.pc += 2
 		}
@@ -280,6 +285,7 @@ read_instruction :: proc(chip: ^Chip8) {
 	// reandom
 	case 0xC:
 		chip.registers[x] = u8(nn) & u8(rand.uint32())
+		chip.pc += 2
 
 	// draw sprite
 	case 0xD:
@@ -288,14 +294,15 @@ read_instruction :: proc(chip: ^Chip8) {
 
 	// skip if
 	case 0xE:
-		pressed_key := return_pressed_key()
+		pressed_key := get_pressed_key()
+		chip.pc += 2
 
-		if nn == 0x9E {
+		switch nn {
+		case 0x9E:
 			if pressed_key == chip.registers[x] {
 				chip.pc += 2
-				return
 			}
-		} else if nn == 0xA1 {
+		case 0xA1:
 			if pressed_key != chip.registers[x] {
 				chip.pc += 2
 			}
@@ -310,6 +317,41 @@ read_instruction :: proc(chip: ^Chip8) {
 			chip.delay_timer = chip.registers[x]
 		case 0x18:
 			chip.sound_timer = chip.registers[x]
+
+		// Add to to index
+		case 0x1E:
+			chip.i += u16(chip.registers[x])
+
+		case 0x0A:
+			pressed_key := get_pressed_key()
+
+			if pressed_key == 0x0 {
+				return
+			}
+
+			chip.registers[x] = pressed_key
+
+		// get font
+		case 0x29:
+			chip.i = u16(chip.registers[x])
+
+		// binary coded decimal conversion
+		case 0x33:
+			input := chip.registers[x]
+			chip.memory[chip.i] = input / 100
+			chip.memory[chip.i + 1] = (input % 100) / 50
+			chip.memory[chip.i + 2] = ((input % 100) % 50)
+
+		// Store and load memory
+		case 0x55:
+			for reg in 0 ..= int(x) {
+				chip.memory[chip.i + u16(reg)] = chip.registers[reg]
+			}
+		case 0x65:
+			for reg in 0 ..= int(x) {
+				chip.registers[reg] = chip.memory[reg]
+			}
 		}
+		chip.pc += 2
 	}
 }

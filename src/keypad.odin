@@ -21,7 +21,7 @@ KEYPAD_MAP :: [16]rl.KeyboardKey {
 	0xF = .F,
 }
 
-return_pressed_key :: proc() -> u8 {
+get_pressed_key :: proc() -> u8 {
 	for rl_key, chip_key in KEYPAD_MAP {
 		if rl.IsKeyDown(rl_key) {
 			return u8(chip_key)

@@ -19,7 +19,7 @@ main :: proc() {
 	defer delete(chip_8.stack)
 
 	rom := os.args[1]
-
+	load_fonts(&chip_8)
 	load_rom(&chip_8, rom)
 	chip_8.pc = ROM_LOCATION
 
