@@ -23,11 +23,8 @@ KEYPAD_MAP :: [16]rl.KeyboardKey {
 }
 
 get_pressed_key :: proc() -> u8 {
-	fmt.println("Checking for pressed key...")
 	for rl_key, chip_key in KEYPAD_MAP {
-		fmt.println("Checking key: ", rl_key)
 		if rl.IsKeyDown(rl_key) {
-			fmt.println("Key pressed: ", rl_key)
 			return u8(chip_key)
 		}
 	}

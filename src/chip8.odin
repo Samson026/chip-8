@@ -158,7 +158,7 @@ load_rom :: proc(chip: ^Chip8, rom: string) {
 		chunk := buf[:bytes_read]
 
 		copy(chip.memory[ROM_LOCATION + u16(bytes_placed):], chunk)
-		bytes_placed += 0x01
+		bytes_placed += bytes_read
 	}
 }
 
@@ -171,8 +171,10 @@ draw_sprite :: proc(chip: ^Chip8, x: u8, y: u8, n: u8) {
 			index := (int(y) + int(row)) * 64 + (int(x) + int(col))
 			if (chip.memory[int(chip.i) + int(row)] & (u8(0x80) >> col)) != 0 {
 				if index >= 0 && index < len(chip.display_buffer) {
+					if chip.display_buffer[index] {
+						chip.registers[15] = 1
+					}
 					chip.display_buffer[index] = !chip.display_buffer[index]
-					chip.registers[15] = 1
 				}
 			}
 		}
@@ -250,17 +252,28 @@ read_instruction :: proc(chip: ^Chip8) {
 		case 3:
 			chip.registers[x] = chip.registers[x] ~ chip.registers[y]
 		case 4:
-			chip.registers[x] = chip.registers[x] + chip.registers[y]
+			res := u16(chip.registers[x]) + u16(chip.registers[y])
+			chip.registers[x] = u8(res & 0xFF)
+			chip.registers[15] = 0
+			if res > 255 {
+				chip.registers[15] = 1
+			}
 		case 5:
-			chip.registers[x] = chip.registers[x] - chip.registers[y]
+			comp := u8(chip.registers[x] >= chip.registers[y])
+			chip.registers[x] -= chip.registers[y]
+			chip.registers[15] = comp
 		case 7:
+			comp := u8(chip.registers[y] >= chip.registers[x])
 			chip.registers[x] = chip.registers[y] - chip.registers[x]
+			chip.registers[15] = comp
 		case 6:
-			chip.registers[15] = chip.registers[x] & 0x1
+			comp := chip.registers[x] & 0x1
 			chip.registers[x] = chip.registers[x] >> 1
+			chip.registers[15] = comp
 		case 0xE:
-			chip.registers[15] = chip.registers[x] & 0x80
+			comp := (chip.registers[x] >> 7) & 1
 			chip.registers[x] = chip.registers[x] << 1
+			chip.registers[15] = comp
 		}
 		chip.pc += 2
 
@@ -319,10 +332,8 @@ read_instruction :: proc(chip: ^Chip8) {
 		case 0x1E:
 			chip.i += u16(chip.registers[x])
 		case 0x0A:
-			fmt.println("In get key pressed")
 			pressed_key := get_pressed_key()
 
-			fmt.println("Pressed key: ", pressed_key)
 			if pressed_key == 0x0 {
 
 				if chip.waiting_for_key != 0 {

@@ -25,10 +25,13 @@ main :: proc() {
 
 	rl.InitWindow(1280, 640, "My window")
 
-	// rl.SetTargetFPS(60)
+	rl.SetTargetFPS(60)
 
 	for !rl.WindowShouldClose() {
-		read_instruction(&chip_8)
+
+		for i in 0 ..< 8 {
+			read_instruction(&chip_8)
+		}
 
 		rl.BeginDrawing()
 		rl.ClearBackground(rl.BLACK)
