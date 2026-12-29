@@ -62,7 +62,6 @@ load_rom :: proc(chip: ^Chip8, rom: string) {
   handle, err := os.open(rom)
 
   if err != os.ERROR_NONE {
-    fmt.println("Failed to open file")
     return
   }
 
@@ -78,7 +77,6 @@ load_rom :: proc(chip: ^Chip8, rom: string) {
       break
     }
     if read_err != os.ERROR_NONE {
-      fmt.println("Error reading:", read_err)
       return
     }
     if bytes_read == 0 {
@@ -93,19 +91,22 @@ load_rom :: proc(chip: ^Chip8, rom: string) {
 }
 
 draw_sprite :: proc(chip: ^Chip8, x: u8, y: u8, n: u8) {
-  fmt.println("in draw")
   x := x % 64
   y := y % 32
   for row in u8(0)..<n {
     for col in u8(0)..<8 {
-      index := (y + row) * 64 + (x + col)
+      index := ( int(y) + int(row)) * 64 + (int(x) + int(col))
       if (chip.memory[int(chip.i)+ int(row)] & (u8(0x80) >> col)) != 0 {
-        chip.display_buffer[index] = true
-        fmt.println("Set to true")
+        if index >= 0 && index < len(chip.display_buffer) {
+          chip.display_buffer[index] = true
+        }
+        // chip.display_buffer[index] = true
       }
       else {
-        chip.display_buffer[index] = false
-        fmt.println("Set to true")  
+        if index >= 0 && index < len(chip.display_buffer) {
+          chip.display_buffer[index] = false
+        }
+        // chip.display_buffer[index] = false
       }
     }
   }  
@@ -120,40 +121,33 @@ read_instruction :: proc(chip: ^Chip8) {
   y := (nn & 0xF0) >> 8
   n := (nn & 0x0F)
 
-  fmt.println("Reading instrution \n", op_code)
 
   switch op_code {
 
     // clear screen
     case 0x0:
-      fmt.println("Case 0x0: clear screen")
       if nn == 0xE0 { 
         chip.display_buffer = {} 
       }
 
     // jump
     case 0x1:
-      fmt.println("Case 0x1: jump")
       chip.pc = nnn
     
     // set
     case 0x6:
-      fmt.println("Case 0x6: set register")
       chip.registers[x] = nn
 
     // add
     case 0x7:
-      fmt.println("Case 0x7: add to register")
       chip.registers[x] += nn
 
     // set index register
     case 0xA:
-      fmt.println("Case 0xA: set index register")
       chip.i = nnn
 
     // draw sprite
     case 0xD:
-      fmt.println("Case 0xD: draw sprite")
-      draw_sprite(chip, x, y, n)
+      draw_sprite(chip, chip.registers[x], chip.registers[y], n)
   }
 }

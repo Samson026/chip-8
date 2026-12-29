@@ -37,7 +37,6 @@ main :: proc() {
     for i in 0..<len(chip_8.display_buffer) {
       if (chip_8.display_buffer[i]) {
         set_pix(i32(i))
-        fmt.println("setting pix")
       }
     }
 
