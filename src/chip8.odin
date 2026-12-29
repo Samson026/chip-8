@@ -1,4 +1,6 @@
 package main
+import "core:math/rand"
+import "core:crypto/x448"
 import "core:path/filepath"
 import "core:fmt"
 import "core:os"
@@ -93,6 +95,7 @@ load_rom :: proc(chip: ^Chip8, rom: string) {
 draw_sprite :: proc(chip: ^Chip8, x: u8, y: u8, n: u8) {
   x := x % 64
   y := y % 32
+  chip.registers[15] = 0
   for row in u8(0)..<n {
     for col in u8(0)..<8 {
       index := ( int(y) + int(row)) * 64 + (int(x) + int(col))
@@ -100,13 +103,12 @@ draw_sprite :: proc(chip: ^Chip8, x: u8, y: u8, n: u8) {
         if index >= 0 && index < len(chip.display_buffer) {
           chip.display_buffer[index] = true
         }
-        // chip.display_buffer[index] = true
       }
       else {
         if index >= 0 && index < len(chip.display_buffer) {
           chip.display_buffer[index] = false
+          chip.registers[15] = 1
         }
-        // chip.display_buffer[index] = false
       }
     }
   }  
@@ -127,27 +129,128 @@ read_instruction :: proc(chip: ^Chip8) {
     // clear screen
     case 0x0:
       if nn == 0xE0 { 
-        chip.display_buffer = {} 
+        chip.display_buffer = {}
+        chip.pc += 2
+      }
+      if nn == 0xEE {
+        chip.pc = pop(&chip.stack)
       }
 
     // jump
     case 0x1:
       chip.pc = nnn
     
+    // push subroutine
+    case 0x2:
+      append(&chip.stack, chip.pc)
+      chip.pc = nnn
+
+    // skip
+    case 0x3:
+      if chip.registers[x] == nn {
+        chip.pc += 2
+      }
+
+    case 0x4:
+      if chip.registers[x] != nn {
+        chip.pc += 2
+      }
+
+    case 0x5:
+      if chip.registers[x] == chip.registers[y] {
+        chip.pc += 2
+      }
+
     // set
     case 0x6:
       chip.registers[x] = nn
+      chip.pc += 2
 
     // add
     case 0x7:
       chip.registers[x] += nn
+      chip.pc += 2
+
+    case 0x8:
+      if (n == 0) {
+        chip.registers[x] = chip.registers[y]
+        chip.pc += 2
+      }
+      if (n == 1) {
+        chip.registers[x] = chip.registers[x] | chip.registers[y]
+      } 
+      if (n == 2) {
+        chip.registers[x] = chip.registers[x] & chip.registers[y]
+      }
+      if (n == 3) {
+        chip.registers[x] = chip.registers[x] ~ chip.registers[y]
+      }
+      if (n == 4) {
+        chip.registers[x] = chip.registers[x] + chip.registers[y]
+      }
+      if (n == 5) {
+        chip.registers[x] = chip.registers[x] - chip.registers[y]
+      }
+      if (n == 7) {
+        chip.registers[x] = chip.registers[y] - chip.registers[x]
+      }
+      if (n == 6) {
+        chip.registers[15] = chip.registers[x] & 0x1
+        chip.registers[x] = chip.registers[x] >> 1
+      }
+      if (n == 0xE) {
+        chip.registers[15] = chip.registers[x] & 0x80
+        chip.registers[x] = chip.registers[x] << 1
+      }
+
+    case 0x9:
+      if chip.registers[x] != chip.registers[y] {
+        chip.pc += 2
+      }
 
     // set index register
     case 0xA:
       chip.i = nnn
+      chip.pc += 2
+
+    // jump with offset
+    case 0xB:
+      chip.pc = nnn + u16(chip.registers[0])
+
+    // reandom
+    case 0xC:
+      chip.registers[x] = u8(nn) & u8(rand.uint32())
 
     // draw sprite
     case 0xD:
       draw_sprite(chip, chip.registers[x], chip.registers[y], n)
+      chip.pc += 2
+
+    // skip if
+    case 0xE:
+      pressed_key := return_pressed_key()
+
+      if nn == 0x9E {
+        if pressed_key == chip.registers[x] {
+          chip.pc += 2
+          return
+        }
+      }
+      else if nn == 0xA1 {
+        if pressed_key != chip.registers[x] {
+          chip.pc += 2
+        }
+      }
+
+    //timers
+    case 0xF:
+      switch nn {
+        case 0x7:
+          chip.registers[x] = chip.delay_timer
+        case 0x15:
+          chip.delay_timer = chip.registers[x]
+        case 0x18:
+          chip.sound_timer = chip.registers[x]
+      }
   }
 }

@@ -19,6 +19,8 @@ main :: proc() {
 
 
   chip_8: Chip8  
+  defer delete(chip_8.stack)
+
   rom := os.args[1]
 
   load_rom(&chip_8, rom)
@@ -41,7 +43,6 @@ main :: proc() {
     }
 
     rl.EndDrawing()
-    chip_8.pc += 2
   }
 
   rl.CloseWindow()
