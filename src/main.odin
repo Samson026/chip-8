@@ -25,7 +25,7 @@ main :: proc() {
 
 	rl.InitWindow(1280, 640, "My window")
 
-	rl.SetTargetFPS(60)
+	// rl.SetTargetFPS(60)
 
 	for !rl.WindowShouldClose() {
 		read_instruction(&chip_8)
@@ -40,7 +40,15 @@ main :: proc() {
 		}
 
 		rl.EndDrawing()
+
+		if (chip_8.delay_timer > 0) {
+			chip_8.delay_timer -= 1
+		}
+		if (chip_8.sound_timer > 0) {
+			chip_8.sound_timer -= 1
+		}
 	}
+
 
 	rl.CloseWindow()
 }

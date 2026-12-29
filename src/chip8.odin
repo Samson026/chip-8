@@ -8,14 +8,15 @@ import "core:path/filepath"
 ROM_LOCATION := u16(0x200)
 
 Chip8 :: struct {
-	memory:         [4096]u8,
-	pc:             u16,
-	i:              u16,
-	stack:          [dynamic]u16,
-	registers:      [16]u8,
-	delay_timer:    u8,
-	sound_timer:    u8,
-	display_buffer: [2048]bool,
+	memory:          [4096]u8,
+	pc:              u16,
+	i:               u16,
+	stack:           [dynamic]u16,
+	registers:       [16]u8,
+	delay_timer:     u8,
+	sound_timer:     u8,
+	display_buffer:  [2048]bool,
+	waiting_for_key: u8,
 }
 
 set_pixel :: proc(chip: ^Chip8, x: int, y: int, value: bool) {
@@ -170,11 +171,7 @@ draw_sprite :: proc(chip: ^Chip8, x: u8, y: u8, n: u8) {
 			index := (int(y) + int(row)) * 64 + (int(x) + int(col))
 			if (chip.memory[int(chip.i) + int(row)] & (u8(0x80) >> col)) != 0 {
 				if index >= 0 && index < len(chip.display_buffer) {
-					chip.display_buffer[index] = true
-				}
-			} else {
-				if index >= 0 && index < len(chip.display_buffer) {
-					chip.display_buffer[index] = false
+					chip.display_buffer[index] = !chip.display_buffer[index]
 					chip.registers[15] = 1
 				}
 			}
@@ -282,7 +279,7 @@ read_instruction :: proc(chip: ^Chip8) {
 	case 0xB:
 		chip.pc = nnn + u16(chip.registers[0])
 
-	// reandom
+	// random
 	case 0xC:
 		chip.registers[x] = u8(nn) & u8(rand.uint32())
 		chip.pc += 2
@@ -321,26 +318,32 @@ read_instruction :: proc(chip: ^Chip8) {
 		// Add to to index
 		case 0x1E:
 			chip.i += u16(chip.registers[x])
-
 		case 0x0A:
+			fmt.println("In get key pressed")
 			pressed_key := get_pressed_key()
 
+			fmt.println("Pressed key: ", pressed_key)
 			if pressed_key == 0x0 {
-				return
+
+				if chip.waiting_for_key != 0 {
+					chip.registers[x] = chip.waiting_for_key
+					chip.waiting_for_key = 0
+				} else {
+					return
+				}
 			}
 
-			chip.registers[x] = pressed_key
 
 		// get font
 		case 0x29:
-			chip.i = u16(chip.registers[x])
+			chip.i = u16(chip.registers[x]) * 5
 
 		// binary coded decimal conversion
 		case 0x33:
 			input := chip.registers[x]
 			chip.memory[chip.i] = input / 100
-			chip.memory[chip.i + 1] = (input % 100) / 50
-			chip.memory[chip.i + 2] = ((input % 100) % 50)
+			chip.memory[chip.i + 1] = (input % 100) / 10
+			chip.memory[chip.i + 2] = input % 10
 
 		// Store and load memory
 		case 0x55:
@@ -349,7 +352,7 @@ read_instruction :: proc(chip: ^Chip8) {
 			}
 		case 0x65:
 			for reg in 0 ..= int(x) {
-				chip.registers[reg] = chip.memory[reg]
+				chip.registers[reg] = chip.memory[chip.i + u16(reg)]
 			}
 		}
 		chip.pc += 2
